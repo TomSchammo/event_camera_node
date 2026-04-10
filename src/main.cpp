@@ -19,6 +19,9 @@ struct Event {
   uint8_t p;
 };
 
+// #define MONO
+#define STEREO
+
 using event_camera_codecs::EventPacket;
 
 class MyProcessor : public event_camera_codecs::EventProcessor {
@@ -40,18 +43,41 @@ private:
   MyProcessor processor_;
   event_camera_codecs::DecoderFactory<EventPacket, MyProcessor> decoder_factory;
 
+#if defined(MONO)
   rclcpp::Subscription<event_camera_msgs::msg::EventPacket>::SharedPtr sub_;
   std::uint64_t t_last_;
+
+#elif defined(STEREO)
+  rclcpp::Subscription<event_camera_msgs::msg::EventPacket>::SharedPtr sub0_;
+  rclcpp::Subscription<event_camera_msgs::msg::EventPacket>::SharedPtr sub1_;
+  std::uint64_t t_last_master_;
+  std::uint64_t t_last_slave_;
+#endif
 
 public:
   EventCameraNode() : Node("event_camera_node") {
     auto qos = rclcpp::QoS(10).best_effort();
 
+#if defined(MONO)
     this->sub_ = create_subscription<event_camera_msgs::msg::EventPacket>(
         "/event_camera/events", qos,
         std::bind(&EventCameraNode::callback<false>, this,
                   std::placeholders::_1));
     this->t_last_ = 0;
+
+#elif defined(STEREO)
+    this->sub0_ = create_subscription<event_camera_msgs::msg::EventPacket>(
+        "/event_cam_0/events", qos,
+        std::bind(&EventCameraNode::callback<true>, this,
+                  std::placeholders::_1));
+    this->sub1_ = create_subscription<event_camera_msgs::msg::EventPacket>(
+        "/event_cam_1/events", qos,
+        std::bind(&EventCameraNode::callback<false>, this,
+                  std::placeholders::_1));
+
+    this->t_last_master_ = 0;
+    this->t_last_slave_ = 0;
+#endif
   }
 
 private:
@@ -65,6 +91,7 @@ private:
     }
     decoder->decode(*msg, &this->processor_);
 
+#if defined(MONO)
     std::ranges::for_each(this->processor_.events, [this](const auto &event) {
       if (this->t_last_ != 0 && event.t < this->t_last_) {
         const uint64_t d = this->t_last_ - event.t;
@@ -75,6 +102,22 @@ private:
       }
       this->t_last_ = event.t;
     });
+#elif defined(STEREO)
+    uint64_t *t_last =
+        is_master ? &(this->t_last_master_) : &(this->t_last_slave_);
+    std::ranges::for_each(
+        this->processor_.events, [this, t_last](const auto &event) {
+          if (*t_last != 0 && event.t < *t_last) {
+            const uint64_t d = *t_last - event.t;
+            const auto actor = is_master ? "master" : "slave";
+            RCLCPP_WARN(get_logger(),
+                        "%s timestamps are not monotonously increasing, "
+                        "(t_last=%lu, t=%lu, d=%lu)",
+                        actor, *t_last, event.t, d);
+          }
+          *t_last = event.t;
+        });
+#endif
 
     this->processor_.events.clear();
   }
