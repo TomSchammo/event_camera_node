@@ -103,13 +103,15 @@ private:
       this->t_last_ = event.t;
     });
 #elif defined(STEREO)
+
     uint64_t *t_last =
         is_master ? &(this->t_last_master_) : &(this->t_last_slave_);
+    const auto actor = is_master ? "master" : "slave";
+
     std::ranges::for_each(
-        this->processor_.events, [this, t_last](const auto &event) {
+        this->processor_.events, [this, t_last, actor](const auto &event) {
           if (*t_last != 0 && event.t < *t_last) {
             const uint64_t d = *t_last - event.t;
-            const auto actor = is_master ? "master" : "slave";
             RCLCPP_WARN(get_logger(),
                         "%s timestamps are not monotonously increasing, "
                         "(t_last=%lu, t=%lu, d=%lu)",
