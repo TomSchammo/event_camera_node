@@ -7,10 +7,12 @@
 #include <rclcpp/executors.hpp>
 #include <rclcpp/logger.hpp>
 #include <rclcpp/logging.hpp>
+#include <rclcpp/node_options.hpp>
 #include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp/subscription.hpp>
 #include <rclcpp/utilities.hpp>
+#include <rclcpp_components/register_node_macro.hpp>
 #include <vector>
 
 struct Event {
@@ -45,7 +47,8 @@ private:
   std::uint64_t last_seqno_{0};
 
 public:
-  EventCameraNode() : Node("event_camera_node") {
+  explicit EventCameraNode(const rclcpp::NodeOptions & options = rclcpp::NodeOptions())
+  : Node("event_camera_node", options) {
     auto qos = rclcpp::QoS(10).best_effort();
 
     this->sub_ = create_subscription<event_camera_msgs::msg::EventPacket>(
@@ -84,6 +87,8 @@ private:
     this->processor_.events.clear();
   }
 };
+
+RCLCPP_COMPONENTS_REGISTER_NODE(EventCameraNode)
 
 int main(int argc, char *argv[]) {
   rclcpp::init(argc, argv);
