@@ -43,20 +43,23 @@ private:
   rclcpp::Subscription<event_camera_msgs::msg::EventPacket>::SharedPtr sub_;
   std::uint64_t t_last_;
   std::uint64_t last_seqno_{0};
+  bool is_master_;
 
 public:
   EventCameraNode() : Node("event_camera_node") {
     auto qos = rclcpp::QoS(10).best_effort();
 
+    this->declare_parameter<bool>("is_master", false);
+    this->is_master_ = this->get_parameter("is_master").as_bool();
+
     this->sub_ = create_subscription<event_camera_msgs::msg::EventPacket>(
-        "/event_camera/events", qos,
-        std::bind(&EventCameraNode::callback<false>, this,
+        "~/events_in", qos,
+        std::bind(&EventCameraNode::callback, this,
                   std::placeholders::_1));
     this->t_last_ = 0;
   }
 
 private:
-  template <bool is_master>
   void
   callback(const event_camera_msgs::msg::EventPacket::ConstSharedPtr &msg) {
     if (last_seqno_ != 0 && msg->seq != last_seqno_ + 1) {
@@ -74,9 +77,9 @@ private:
       if (this->t_last_ != 0 && event.t < this->t_last_) {
         const uint64_t d = this->t_last_ - event.t;
         RCLCPP_WARN(get_logger(),
-                    "timestamps are not monotonously increasing, (t_last=%lu, "
+                    "%s timestamps are not monotonously increasing, (t_last=%lu, "
                     "t=%lu, d=%lu)",
-                    t_last_, event.t, d);
+                    this->is_master_ ? "master" : "slave", t_last_, event.t, d);
       }
       this->t_last_ = event.t;
     });
