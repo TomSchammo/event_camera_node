@@ -30,13 +30,11 @@ if(BUILD_TESTING)
 endif()
 
 add_library(event_camera_node_component SHARED src/main.cpp)
-target_link_libraries(event_camera_node_component rclcpp::rclcpp ${event_camera_msgs_TARGETS} ${event_camera_codecs_TARGETS})
-ament_target_dependencies(event_camera_node_component rclcpp_components)
+target_link_libraries(event_camera_node_component rclcpp::rclcpp ${event_camera_msgs_TARGETS} ${event_camera_codecs_TARGETS} rclcpp_components::component)
 rclcpp_components_register_nodes(event_camera_node_component "EventCameraNode")
 
 add_executable(event_camera_node src/main.cpp)
-target_link_libraries(event_camera_node rclcpp::rclcpp ${event_camera_msgs_TARGETS} ${event_camera_codecs_TARGETS})
-ament_target_dependencies(event_camera_node rclcpp_components)
+target_link_libraries(event_camera_node rclcpp::rclcpp ${event_camera_msgs_TARGETS} ${event_camera_codecs_TARGETS} rclcpp_components::component)
 
 install(TARGETS event_camera_node_component
   ARCHIVE DESTINATION lib
