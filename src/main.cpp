@@ -49,7 +49,7 @@ private:
 public:
   explicit EventCameraNode(const rclcpp::NodeOptions & options = rclcpp::NodeOptions())
   : Node("event_camera_node", options) {
-    auto qos = rclcpp::QoS(10).best_effort();
+    auto qos = rclcpp::QoS(1000).best_effort();
 
     this->sub_ = create_subscription<event_camera_msgs::msg::EventPacket>(
         "/event_camera/events", qos,
@@ -66,6 +66,9 @@ private:
       RCLCPP_WARN(get_logger(), "seqno jump from %lu -> %lu", last_seqno_, msg->seq);
     }
     last_seqno_ = msg->seq;
+    if (msg->seq % 1000 == 0) {
+      RCLCPP_INFO_STREAM(get_logger(), "got seqno " << msg->seq);
+    }
     auto decoder = this->decoder_factory.getInstance(*msg);
     if (!decoder) {
       RCLCPP_WARN(get_logger(), "unknown encoding");
